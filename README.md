@@ -6,6 +6,10 @@ The repo requires aliyun dashscope key. You can have it in file like dashscope_k
 The first stage is linguisitc, text and audio.
 the images may be invovled later.
 
+## Weixin
+
+![Weixin Image](Weixin%20Image_20260219205842_214_77.jpg)
+
 ## Interaction
 
 ### Text Interaction
@@ -82,3 +86,4 @@ The agent uses the system's built-in text-to-speech engine to read answers aloud
    - Speak during the meeting. The agent transcribes in real-time.
    - Type a question in the terminal and press Enter to ask the agent about the meeting content.
    - Type `exit` or `quit` to stop the agent.
+
