@@ -1,2 +1,4 @@
 dashscope_key.secret
 .venv/
+
+__pycache__
