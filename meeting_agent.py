@@ -42,6 +42,7 @@ class TTSCallback(QwenTtsRealtimeCallback):
                                   rate=24000,
                                   output=True)
         self.complete_event = threading.Event()
+        self.is_closed = False
         
     def on_open(self):
         logger.info("TTS Connection opened.")
@@ -51,6 +52,9 @@ class TTSCallback(QwenTtsRealtimeCallback):
         self.cleanup()
         
     def on_event(self, response):
+        if self.is_closed:
+            return
+            
         try:
             event_type = response.get('type')
             if event_type == 'response.audio.delta':
@@ -73,13 +77,20 @@ class TTSCallback(QwenTtsRealtimeCallback):
         self.complete_event.wait()
         
     def cleanup(self):
+        if self.is_closed:
+            return
+            
         try:
+            self.is_closed = True
             if self.stream.is_active():
                 self.stream.stop_stream()
             self.stream.close()
             self.p.terminate()
         except Exception:
             pass
+        finally:
+            # Ensure any waiting threads are unblocked
+            self.complete_event.set()
 
 class MeetingAgentCallback(OmniRealtimeCallback):
     def __init__(self, agent):
@@ -128,7 +139,7 @@ class MeetingAgent:
         # Flags for controls
         self.voice_cue_enabled = False # Default off as requested
         self.voice_output_enabled = True
-        self.processing_voice_query = False # Flag for UI feedback
+        self.processing_voice_query = 0 # Counter for active voice queries
         
         # Keep track of TTS process to kill it if needed
         self.current_tts_process = None
@@ -149,9 +160,14 @@ class MeetingAgent:
                 logger.info("Stopped TTS stream.")
             except Exception as e:
                 logger.error(f"Error stopping TTS stream: {e}")
+            finally:
+                self.current_tts_callback = None
 
     def speak(self, text):
         """Speak the text using system voice."""
+        # Stop any previous speech first
+        self.stop_speaking()
+
         if not self.voice_output_enabled:
             return
             
@@ -232,7 +248,7 @@ class MeetingAgent:
                 if query:
                     logger.info(f"Voice query detected: {query}")
                     # Process the query in a separate thread to avoid blocking the ASR callback
-                    self.processing_voice_query = True
+                    self.processing_voice_query += 1
                     threading.Thread(target=self._process_voice_query, args=(query,)).start()
                 else:
                     logger.info("Trigger detected but no query found.")
@@ -298,7 +314,8 @@ class MeetingAgent:
                 except Exception as e:
                     logger.error(f"Error in voice response callback: {e}")
         finally:
-            self.processing_voice_query = False
+            if self.processing_voice_query > 0:
+                self.processing_voice_query -= 1
 
     def start_listening(self):
         self.conversation = OmniRealtimeConversation(
@@ -376,7 +393,7 @@ class MeetingAgent:
         full_context = f"Previous Summary:\n{self.summarized_context}\n\nRecent Transcript:\n{recent_transcript}"
         
         messages = [
-            {'role': 'system', 'content': 'You are Pablo, a smart, helpful, and slightly witty meeting assistant. You speak in a casual but professional tone, like a helpful colleague. Summarize and understand the meeting content provided in the transcript to answer the user\'s question.'},
+            {'role': 'system', 'content': 'You are Pablo, a smart, helpful, and slightly witty meeting assistant. You speak in a casual but professional tone, like a helpful colleague. Summarize and understand the meeting content provided in the transcript to answer the user\'s question. Keep your answer concise and under 200 words.'},
             {'role': 'user', 'content': f"Meeting Context:\n{full_context}\n\nUser Question: {question}"}
         ]
         

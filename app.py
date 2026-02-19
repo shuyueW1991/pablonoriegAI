@@ -61,16 +61,21 @@ with st.sidebar:
     # Voice Trigger Settings
     st.subheader("Settings")
     
-    # Toggle for Voice Cue
-    voice_cue_on = st.checkbox("Enable Voice Cue", value=st.session_state.agent.voice_cue_enabled, help="If checked, the agent listens for the cue phrase.")
-    if voice_cue_on != st.session_state.agent.voice_cue_enabled:
-        st.session_state.agent.voice_cue_enabled = voice_cue_on
-        st.toast(f"Voice Cue {'Enabled' if voice_cue_on else 'Disabled'}")
+    # Callback for Voice Cue
+    def on_voice_cue_change():
+        new_val = st.session_state.voice_cue_toggle
+        st.session_state.agent.voice_cue_enabled = new_val
+        st.toast(f"Voice Cue {'Enabled' if new_val else 'Disabled'}")
 
-    # Voice Output Control (Play/Pause)
-    voice_btn_label = "🔊 Voice Output: ON" if st.session_state.agent.voice_output_enabled else "🔇 Voice Output: OFF"
-    if st.button(voice_btn_label, use_container_width=True):
-        # Toggle state
+    # Toggle for Voice Cue
+    st.checkbox("Enable Voice Cue", 
+                value=st.session_state.agent.voice_cue_enabled, 
+                key="voice_cue_toggle",
+                on_change=on_voice_cue_change,
+                help="If checked, the agent listens for the cue phrase.")
+
+    # Callback for Voice Output
+    def toggle_voice_output():
         new_state = not st.session_state.agent.voice_output_enabled
         st.session_state.agent.voice_output_enabled = new_state
         if not new_state:
@@ -78,7 +83,10 @@ with st.sidebar:
             st.toast("Voice Output Muted")
         else:
             st.toast("Voice Output Enabled")
-        st.rerun()
+
+    # Voice Output Control (Play/Pause)
+    voice_btn_label = "🔊 Voice Output: ON" if st.session_state.agent.voice_output_enabled else "🔇 Voice Output: OFF"
+    st.button(voice_btn_label, use_container_width=True, on_click=toggle_voice_output)
 
     trigger_phrase = st.text_input("Cue Phrase", value=st.session_state.agent.trigger_phrase)
     if trigger_phrase != st.session_state.agent.trigger_phrase:
@@ -143,9 +151,11 @@ with col_summary:
 with col_interaction:
     st.subheader("Chat with Pablo")
     
-    # Show spinner if voice query is being processed
+    # Show status if voice query is being processed
     if st.session_state.agent.processing_voice_query:
-        st.spinner("Pablo is thinking about your voice query... 🧠")
+        with st.status("Pablo is thinking about your voice query...", state="running", expanded=True):
+            st.write("Processing audio...")
+            st.write("Consulting LLM...")
     
     # Chat interface
     chat_container = st.container(height=500)
